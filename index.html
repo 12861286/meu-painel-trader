@@ -7,130 +7,119 @@
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        :root { --bg: #05070a; --card: #0f172a; --text: #e2e8f0; --accent: #38bdf8; }
-        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; }
-        .sidebar { width: 260px; background: var(--card); border-right: 1px solid #1e293b; padding: 20px; }
-        .main { flex: 1; padding: 30px; overflow-y: auto; }
-        .grid-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        :root { --bg: #05070a; --card: #0f172a; --text: #e2e8f0; --accent: #38bdf8; --danger: #ef4444; --success: #22c55e; }
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; }
+        .sidebar { width: 250px; background: var(--card); border-right: 1px solid #1e293b; height: 100vh; padding: 20px; position: fixed; }
+        .main { margin-left: 290px; padding: 30px; width: 100%; }
+        .grid-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
         .card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid #334155; }
-        .table-resumo { width: 100%; border-collapse: collapse; margin-top: 20px; background: var(--card); border-radius: 8px; overflow: hidden; }
+        .search-box { margin-bottom: 20px; display: flex; gap: 10px; }
+        input { background: #1e293b; border: 1px solid #334155; color: white; padding: 10px; border-radius: 5px; flex: 1; }
+        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
         th, td { padding: 15px; text-align: left; border-bottom: 1px solid #1e293b; }
-        .btn { padding: 8px 15px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
-        .btn-liberar { background: #22c55e; color: white; }
-        .btn-bloquear { background: #ef4444; color: white; margin-left: 5px; }
-        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; }
-        .status-ativo { background: #22c55e22; color: #22c55e; }
-        .status-bloqueado { background: #ef444422; color: #ef4444; }
+        .btn { padding: 8px 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-on { background: var(--success); color: white; }
+        .btn-off { background: var(--danger); color: white; }
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .active { background: #22c55e33; color: var(--success); }
+        .blocked { background: #ef444433; color: var(--danger); }
     </style>
 </head>
 <body>
 
     <div class="sidebar">
-        <h2 style="color: var(--accent)">AppTraderB3</h2>
-        <p>🛡️ Painel do Administrador</p>
-        <hr style="border: 0.5px solid #1e293b">
-        <nav>
-            <p>📊 Dashboard</p>
-            <p>👥 Gestão de Usuários</p>
-            <p>💰 Financeiro</p>
-            <p>📈 Histórico de Ativos</p>
-        </nav>
+        <h2 style="color: var(--accent)">Master API</h2>
+        <p>📊 Dashboard Geral</p>
+        <p>👥 Gestão de Usuários</p>
+        <p>📈 Histórico de Dados</p>
+        <p>⚙️ Configurações</p>
     </div>
 
     <div class="main">
         <div class="grid-top">
-            <div class="card"><small>Total Usuários</small><h2 id="total-u">0</h2></div>
-            <div class="card"><small>Faturamento</small><h2 id="faturamento">R$ 0,00</h2></div>
-            <div class="card"><small>Ativos Monitorados</small><h2 id="total-a">0</h2></div>
+            <div class="card"><small>Faturamento Estimado</small><h2 id="faturamento">R$ 0,00</h2></div>
+            <div class="card"><small>Usuários Totais</small><h2 id="total-u">0</h2></div>
+            <div class="card"><small>Status do Servidor</small><h2 id="server-status" style="color: var(--success)">ONLINE</h2></div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; margin-bottom: 30px;">
-            <div class="card">
-                <h3>Fluxo de Uso (Estudo)</h3>
-                <canvas id="graficoUso"></canvas>
+        <div class="card" style="margin-bottom: 25px;">
+            <h3>🔍 Busca de Histórico de Ativo</h3>
+            <div class="search-box">
+                <input type="text" id="assetSearch" placeholder="Ex: PETR4">
+                <button class="btn btn-on" onclick="buscarHistorico()">Pesquisar</button>
             </div>
-            <div class="card">
-                <h3>Ativos Real-Time</h3>
-                <div id="lista-ativos"></div>
-            </div>
+            <div id="resultadoBusca"></div>
         </div>
 
         <div class="card">
-            <h3>Controle de Acesso de Usuários</h3>
-            <table class="table-resumo">
+            <h3>👥 Controle de Acesso e Pagamentos</h3>
+            <table>
                 <thead>
                     <tr>
-                        <th>WhatsApp/E-mail</th>
+                        <th>Identificador</th>
                         <th>Status</th>
-                        <th>Vencimento</th>
+                        <th>Plano</th>
                         <th>Ações</th>
                     </tr>
                 </thead>
-                <tbody id="corpo-usuarios">
+                <tbody id="lista-usuarios">
                     </tbody>
             </table>
         </div>
     </div>
 
     <script>
+        // CONFIGURAÇÃO DO SEU FIREBASE
         const firebaseConfig = { databaseURL: "https://apptraderb3-default-rtdb.firebaseio.com/" };
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
-        // Função para Liberar/Bloquear (Comando direto no Firebase)
-        function alterarStatus(uid, novoStatus) {
-            db.ref('Usuarios/' + uid).update({ ativo: novoStatus });
+        // 1. GESTÃO DE USUÁRIOS (LIBERAR/BLOQUEAR)
+        function gerenciarAcesso(id, acao) {
+            db.ref('Usuarios/' + id).update({ status: acao });
         }
 
-        // Ouvir Usuários
-        db.ref('Usuarios').on('value', (snapshot) => {
-            const users = snapshot.val();
-            const tabela = document.getElementById('corpo-usuarios');
-            tabela.innerHTML = "";
-            let totalU = 0;
-            
+        db.ref('Usuarios').on('value', (snap) => {
+            const users = snap.val();
+            const table = document.getElementById('lista-usuarios');
+            table.innerHTML = "";
+            let count = 0;
+
             for (let id in users) {
-                totalU++;
+                count++;
                 const u = users[id];
-                const statusClass = u.ativo ? 'status-ativo' : 'status-bloqueado';
-                const statusTexto = u.ativo ? 'ATIVO' : 'BLOQUEADO';
-                
-                tabela.innerHTML += `
+                const badge = u.status === 'ativo' ? 'active' : 'blocked';
+                table.innerHTML += `
                     <tr>
-                        <td>${u.contato}</td>
-                        <td><span class="status-badge ${statusClass}">${statusTexto}</span></td>
-                        <td>${u.vencimento}</td>
+                        <td>${u.email || u.whatsapp || id}</td>
+                        <td><span class="status-badge ${badge}">${u.status.toUpperCase()}</span></td>
+                        <td>Premium (R$ 89)</td>
                         <td>
-                            <button class="btn btn-liberar" onclick="alterarStatus('${id}', true)">Liberar</button>
-                            <button class="btn btn-bloquear" onclick="alterarStatus('${id}', false)">Bloquear</button>
+                            <button class="btn btn-on" onclick="gerenciarAcesso('${id}', 'ativo')">Liberar</button>
+                            <button class="btn btn-off" onclick="gerenciarAcesso('${id}', 'bloqueado')">Bloquear</button>
                         </td>
                     </tr>
                 `;
             }
-            document.getElementById('total-u').innerText = totalU;
-            document.getElementById('faturamento').innerText = "R$ " + (totalU * 89).toFixed(2);
+            document.getElementById('total-u').innerText = count;
+            document.getElementById('faturamento').innerText = "R$ " + (count * 89).toFixed(2);
         });
 
-        // Gráfico de Exemplo
-        new Chart(document.getElementById('graficoUso'), {
-            type: 'bar',
-            data: {
-                labels: ['Seg', 'Ter', 'Qua', 'Qui', 'Sex'],
-                datasets: [{ label: 'Acessos', data: [65, 59, 80, 81, 56], backgroundColor: '#38bdf8' }]
-            }
-        });
+        // 2. BUSCA DE HISTÓRICO
+        function buscarHistorico() {
+            const ticker = document.getElementById('assetSearch').value.toUpperCase();
+            if(!ticker) return;
 
-        // Monitor de Ativos
-        db.ref('Ativos').limitToLast(5).on('value', (snap) => {
-            const assets = snap.val();
-            const div = document.getElementById('lista-ativos');
-            div.innerHTML = "";
-            for(let a in assets) {
-                const dias = Object.keys(assets[a]).sort().reverse();
-                const preco = assets[a][dias[0]][Object.keys(assets[a][dias[0]]).sort().reverse()[0]].c;
-                div.innerHTML += `<p><strong>${a}:</strong> R$ ${preco.toFixed(2)}</p>`;
-            }
-        });
+            db.ref('Ativos/' + ticker).limitToLast(1).once('value', (snap) => {
+                const res = document.getElementById('resultadoBusca');
+                if(snap.exists()) {
+                    const dados = snap.val();
+                    res.innerHTML = `<p style="color: var(--success)">Ativo encontrado! Último registro em base de dados pronto.</p>`;
+                } else {
+                    res.innerHTML = `<p style="color: var(--danger)">Ativo não encontrado no histórico.</p>`;
+                }
+            });
+        }
     </script>
 </body>
 </html>
