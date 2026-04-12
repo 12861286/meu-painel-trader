@@ -2,121 +2,114 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Master Admin - AppTrader B3</title>
+    <title>Master Admin - Filtro Histórico</title>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        :root { --bg: #05070a; --card: #0f172a; --text: #e2e8f0; --accent: #38bdf8; --danger: #ef4444; --success: #22c55e; }
+        :root { --bg: #05070a; --card: #0f172a; --text: #e2e8f0; --accent: #38bdf8; }
         body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; }
         .sidebar { width: 250px; background: var(--card); border-right: 1px solid #1e293b; height: 100vh; padding: 20px; position: fixed; }
         .main { margin-left: 290px; padding: 30px; width: 100%; }
-        .grid-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
-        .card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid #334155; }
-        .search-box { margin-bottom: 20px; display: flex; gap: 10px; }
-        input { background: #1e293b; border: 1px solid #334155; color: white; padding: 10px; border-radius: 5px; flex: 1; }
-        table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
-        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #1e293b; }
-        .btn { padding: 8px 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
-        .btn-on { background: var(--success); color: white; }
-        .btn-off { background: var(--danger); color: white; }
-        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
-        .active { background: #22c55e33; color: var(--success); }
-        .blocked { background: #ef444433; color: var(--danger); }
+        .card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid #334155; margin-bottom: 20px; }
+        .filter-group { display: flex; gap: 15px; align-items: flex-end; margin-bottom: 20px; }
+        .filter-item { display: flex; flex-direction: column; gap: 5px; }
+        input { background: #1e293b; border: 1px solid #334155; color: white; padding: 8px; border-radius: 5px; }
+        button { background: var(--accent); color: #000; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 10px; border-bottom: 1px solid #1e293b; text-align: left; }
     </style>
 </head>
 <body>
 
     <div class="sidebar">
-        <h2 style="color: var(--accent)">Master API</h2>
-        <p>📊 Dashboard Geral</p>
-        <p>👥 Gestão de Usuários</p>
-        <p>📈 Histórico de Dados</p>
-        <p>⚙️ Configurações</p>
+        <h2 style="color: var(--accent)">API Manager</h2>
+        <p>📈 Histórico por Data</p>
+        <p>👥 Usuários</p>
     </div>
 
     <div class="main">
-        <div class="grid-top">
-            <div class="card"><small>Faturamento Estimado</small><h2 id="faturamento">R$ 0,00</h2></div>
-            <div class="card"><small>Usuários Totais</small><h2 id="total-u">0</h2></div>
-            <div class="card"><small>Status do Servidor</small><h2 id="server-status" style="color: var(--success)">ONLINE</h2></div>
-        </div>
-
-        <div class="card" style="margin-bottom: 25px;">
-            <h3>🔍 Busca de Histórico de Ativo</h3>
-            <div class="search-box">
-                <input type="text" id="assetSearch" placeholder="Ex: PETR4">
-                <button class="btn btn-on" onclick="buscarHistorico()">Pesquisar</button>
+        <div class="card">
+            <h3>🔍 Filtrar Dados do API</h3>
+            <div class="filter-group">
+                <div class="filter-item">
+                    <label>Ativo:</label>
+                    <input type="text" id="ticker" placeholder="Ex: PETR4">
+                </div>
+                <div class="filter-item">
+                    <label>Data Início:</label>
+                    <input type="date" id="dataInicio">
+                </div>
+                <div class="filter-item">
+                    <label>Data Fim:</label>
+                    <input type="date" id="dataFim">
+                </div>
+                <button onclick="buscarDados()">Filtrar Histórico</button>
             </div>
-            <div id="resultadoBusca"></div>
         </div>
 
         <div class="card">
-            <h3>👥 Controle de Acesso e Pagamentos</h3>
+            <canvas id="graficoHistorico" style="max-height: 300px;"></canvas>
+        </div>
+
+        <div class="card">
+            <h3>Registros Encontrados</h3>
             <table>
                 <thead>
                     <tr>
-                        <th>Identificador</th>
-                        <th>Status</th>
-                        <th>Plano</th>
-                        <th>Ações</th>
+                        <th>Data/Hora</th>
+                        <th>Preço Fechamento</th>
                     </tr>
                 </thead>
-                <tbody id="lista-usuarios">
-                    </tbody>
+                <tbody id="tabelaDados"></tbody>
             </table>
         </div>
     </div>
 
     <script>
-        // CONFIGURAÇÃO DO SEU FIREBASE
         const firebaseConfig = { databaseURL: "https://apptraderb3-default-rtdb.firebaseio.com/" };
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
+        let chart;
 
-        // 1. GESTÃO DE USUÁRIOS (LIBERAR/BLOQUEAR)
-        function gerenciarAcesso(id, acao) {
-            db.ref('Usuarios/' + id).update({ status: acao });
+        function buscarDados() {
+            const ticker = document.getElementById('ticker').value.toUpperCase();
+            const inicio = document.getElementById('dataInicio').value.replace(/-/g, '');
+            const fim = document.getElementById('dataFim').value.replace(/-/g, '');
+            
+            if(!ticker || !inicio) { alert("Preencha o ativo e a data!"); return; }
+
+            // Busca na pasta de Ativos
+            db.ref(`Ativos/${ticker}`).orderByKey().startAt(inicio).endAt(fim).once('value', (snap) => {
+                const data = snap.val();
+                const labels = [];
+                const precos = [];
+                const tabela = document.getElementById('tabelaDados');
+                tabela.innerHTML = "";
+
+                if(data) {
+                    for(let dia in data) {
+                        for(let hora in data[dia]) {
+                            const p = data[dia][hora].c; // Pega o fechamento
+                            labels.push(`${dia} ${hora}`);
+                            precos.push(p);
+                            tabela.innerHTML += `<tr><td>${dia} ${hora}</td><td>R$ ${p.toFixed(2)}</td></tr>`;
+                        }
+                    }
+                    atualizarGrafico(labels, precos);
+                } else {
+                    alert("Nenhum dado encontrado para esse período.");
+                }
+            });
         }
 
-        db.ref('Usuarios').on('value', (snap) => {
-            const users = snap.val();
-            const table = document.getElementById('lista-usuarios');
-            table.innerHTML = "";
-            let count = 0;
-
-            for (let id in users) {
-                count++;
-                const u = users[id];
-                const badge = u.status === 'ativo' ? 'active' : 'blocked';
-                table.innerHTML += `
-                    <tr>
-                        <td>${u.email || u.whatsapp || id}</td>
-                        <td><span class="status-badge ${badge}">${u.status.toUpperCase()}</span></td>
-                        <td>Premium (R$ 89)</td>
-                        <td>
-                            <button class="btn btn-on" onclick="gerenciarAcesso('${id}', 'ativo')">Liberar</button>
-                            <button class="btn btn-off" onclick="gerenciarAcesso('${id}', 'bloqueado')">Bloquear</button>
-                        </td>
-                    </tr>
-                `;
-            }
-            document.getElementById('total-u').innerText = count;
-            document.getElementById('faturamento').innerText = "R$ " + (count * 89).toFixed(2);
-        });
-
-        // 2. BUSCA DE HISTÓRICO
-        function buscarHistorico() {
-            const ticker = document.getElementById('assetSearch').value.toUpperCase();
-            if(!ticker) return;
-
-            db.ref('Ativos/' + ticker).limitToLast(1).once('value', (snap) => {
-                const res = document.getElementById('resultadoBusca');
-                if(snap.exists()) {
-                    const dados = snap.val();
-                    res.innerHTML = `<p style="color: var(--success)">Ativo encontrado! Último registro em base de dados pronto.</p>`;
-                } else {
-                    res.innerHTML = `<p style="color: var(--danger)">Ativo não encontrado no histórico.</p>`;
+        function atualizarGrafico(l, p) {
+            if(chart) chart.destroy();
+            chart = new Chart(document.getElementById('graficoHistorico'), {
+                type: 'line',
+                data: {
+                    labels: l,
+                    datasets: [{ label: 'Preço', data: p, borderColor: '#38bdf8', tension: 0.1 }]
                 }
             });
         }
