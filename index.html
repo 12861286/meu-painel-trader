@@ -2,66 +2,75 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Master Admin - Sistema Integrado</title>
+    <title>Master Admin - Diagnóstico</title>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
     <style>
         :root { --bg: #05070a; --card: #0f172a; --accent: #38bdf8; --text: #f8fafc; }
-        body { background: var(--bg); color: var(--text); font-family: sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
-        .box { background: var(--card); padding: 40px; border-radius: 12px; border: 1px solid #1e293b; width: 350px; text-align: center; }
-        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: white; box-sizing: border-box; }
-        button { width: 100%; padding: 12px; background: var(--accent); color: #000; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
-        #painel { display: none; width: 100%; height: 100vh; background: var(--bg); color: white; padding: 20px; box-sizing: border-box; }
+        body { background: var(--bg); color: var(--text); font-family: sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .box { background: var(--card); padding: 30px; border-radius: 12px; border: 1px solid #1e293b; width: 350px; text-align: center; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: white; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: var(--accent); color: #000; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; margin-top: 10px; }
+        #painel-real { display: none; width: 90%; max-width: 1000px; background: var(--card); padding: 20px; border-radius: 15px; border: 1px solid var(--accent); }
     </style>
 </head>
 <body>
 
-<div id="login-area" class="box">
-    <h2 style="color: var(--accent)">API Mestre</h2>
-    <p>Digite seus dados para entrar</p>
-    <input type="email" id="email" placeholder="E-mail">
-    <input type="password" id="pass" placeholder="Senha">
-    <button onclick="logar()">Entrar no Sistema</button>
-    <p id="erro" style="color: #ef4444; font-size: 13px; margin-top: 15px;"></p>
+<div id="login-box" class="box">
+    <h2 style="color: var(--accent)">Login Administrativo</h2>
+    <input type="email" id="email" placeholder="Seu e-mail cadastrado">
+    <input type="password" id="pass" placeholder="Sua senha">
+    <button onclick="logar()">Acessar Painel</button>
+    <p id="msg" style="margin-top: 15px; font-size: 13px; color: #ff9800;"></p>
 </div>
 
-<div id="painel">
-    <h1 style="color: var(--accent)">Painel Liberado!</h1>
-    <p>Se você está vendo isso, o login funcionou.</p>
-    <button onclick="firebase.auth().signOut(); location.reload();" style="width: 100px; background: red; color: white;">Sair</button>
-    <hr>
+<div id="painel-real">
+    <h2 style="color: var(--accent)">✅ ACESSO LIBERADO!</h2>
+    <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+        <div class="box" style="flex:1; width: auto;">Faturamento: <h3 id="fat">R$ 0,00</h3></div>
+        <div class="box" style="flex:1; width: auto;">Usuários: <h3 id="usu">0</h3></div>
     </div>
+    <button onclick="firebase.auth().signOut(); location.reload();" style="background:red; color:white; width: 100px;">Sair</button>
+</div>
 
 <script>
-    const firebaseConfig = { databaseURL: "https://apptraderb3-default-rtdb.firebaseio.com/" };
+    // Configuração com a sua URL do banco
+    const firebaseConfig = { 
+        apiKey: "AIzaSyAs-XN-SUA-CHAVE-AQUI", // OPCIONAL, mas ajuda na segurança
+        databaseURL: "https://apptraderb3-default-rtdb.firebaseio.com/" 
+    };
     firebase.initializeApp(firebaseConfig);
 
     function logar() {
         const e = document.getElementById('email').value.trim();
         const p = document.getElementById('pass').value;
-        const msg = document.getElementById('erro');
+        const msg = document.getElementById('msg');
 
-        msg.innerText = "Verificando...";
+        msg.style.color = "#38bdf8";
+        msg.innerText = "Tentando conectar...";
 
         firebase.auth().signInWithEmailAndPassword(e, p)
             .then(() => {
-                document.getElementById('login-area').style.display = 'none';
-                document.getElementById('painel').style.display = 'block';
+                document.getElementById('login-box').style.display = 'none';
+                document.getElementById('painel-real').style.display = 'block';
+                carregarDados();
             })
             .catch((error) => {
-                console.error(error);
-                msg.innerText = "Erro: " + error.message;
+                msg.style.color = "#ef4444";
+                if(error.code === "auth/user-not-found") msg.innerText = "ERRO: Usuário não existe no Firebase.";
+                else if(error.code === "auth/wrong-password") msg.innerText = "ERRO: Senha incorreta.";
+                else msg.innerText = "ERRO: " + error.message;
             });
     }
 
-    // Mantém logado se já entrou uma vez
-    firebase.auth().onAuthStateChanged(user => {
-        if (user) {
-            document.getElementById('login-area').style.display = 'none';
-            document.getElementById('painel').style.display = 'block';
-        }
-    });
+    function carregarDados() {
+        firebase.database().ref('Usuarios').on('value', snap => {
+            const total = snap.numChildren();
+            document.getElementById('usu').innerText = total;
+            document.getElementById('fat').innerText = "R$ " + (total * 89.90).toFixed(2);
+        });
+    }
 </script>
 </body>
 </html>
