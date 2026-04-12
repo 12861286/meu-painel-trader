@@ -2,143 +2,115 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
-    <title>Master Admin - AppTrader</title>
+    <title>Master Admin - AppTrader Pro</title>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        :root { --bg: #05070a; --card: #0f172a; --accent: #38bdf8; --text: #f8fafc; --danger: #ef4444; --success: #22c55e; }
-        body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; margin: 0; }
-        #auth-container { display: flex; justify-content: center; align-items: center; height: 100vh; }
-        .login-box { background: var(--card); padding: 40px; border-radius: 12px; border: 1px solid #1e293b; width: 350px; text-align: center; }
-        #admin-panel { display: none; display: flex; flex-direction: row; min-height: 100vh; }
-        .sidebar { width: 260px; background: var(--card); border-right: 1px solid #1e293b; padding: 25px; }
-        .content { flex: 1; padding: 40px; }
-        .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
-        .card { background: var(--card); padding: 20px; border-radius: 10px; border: 1px solid #1e293b; }
-        input, button { width: 100%; padding: 12px; margin-top: 10px; border-radius: 6px; border: 1px solid #334155; }
-        input { background: #1e293b; color: white; }
-        button { background: var(--accent); color: #000; font-weight: bold; cursor: pointer; border: none; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        :root { --bg: #05070a; --card: #0f172a; --text: #e2e8f0; --accent: #38bdf8; --danger: #ef4444; --success: #22c55e; }
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; }
+        .sidebar { width: 250px; background: var(--card); border-right: 1px solid #1e293b; height: 100vh; padding: 20px; position: fixed; }
+        .main { margin-left: 290px; padding: 30px; width: calc(100% - 350px); }
+        .grid-top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+        .card { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid #334155; margin-bottom: 25px; }
+        .filter-group { display: flex; gap: 15px; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; }
+        input { background: #1e293b; border: 1px solid #334155; color: white; padding: 10px; border-radius: 5px; }
+        button { background: var(--accent); color: #000; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; }
         th, td { padding: 12px; text-align: left; border-bottom: 1px solid #1e293b; }
-        .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
-        .badge-ativo { background: #22c55e33; color: var(--success); }
-        .badge-bloqueado { background: #ef444433; color: var(--danger); }
-        .btn-small { width: auto; padding: 5px 10px; font-size: 12px; margin-right: 5px; color: white; }
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+        .active { background: #22c55e33; color: var(--success); }
+        .blocked { background: #ef444433; color: var(--danger); }
+        .btn-s { padding: 5px 10px; font-size: 12px; color: white; margin-right: 5px; }
     </style>
 </head>
 <body>
 
-<div id="auth-container">
-    <div class="login-box">
-        <h2 style="color: var(--accent)">API Mestre</h2>
-        <p>Acesso Administrativo</p>
-        <input type="email" id="adm-email" placeholder="E-mail do Administrador">
-        <input type="password" id="adm-pass" placeholder="Senha">
-        <button onclick="login()">Entrar no Sistema</button>
-        <p id="msg-erro" style="color: var(--danger); font-size: 12px; margin-top: 10px;"></p>
-    </div>
-</div>
-
-<div id="admin-panel" style="display: none;">
     <div class="sidebar">
-        <h3 style="color: var(--accent)">AppTrader B3</h3>
-        <hr style="border: 0.5px solid #1e293b; margin: 20px 0;">
+        <h2 style="color: var(--accent)">Master API</h2>
         <p>📊 Dashboard Geral</p>
-        <p>👥 Gestão de Usuários</p>
-        <p>📉 Auditoria de Dados</p>
-        <button onclick="logout()" style="background: transparent; color: var(--danger); border: 1px solid var(--danger); margin-top: 50px;">Sair com Segurança</button>
+        <p>👥 Usuários</p>
+        <p>📈 Auditoria</p>
     </div>
-    
-    <div class="content">
-        <div class="stat-grid">
-            <div class="card"><small>Faturamento</small><h2 id="fat-val">R$ 0,00</h2></div>
-            <div class="card"><small>Usuários Ativos</small><h2 id="total-val">0</h2></div>
-            <div class="card"><small>Status API</small><h2 style="color: var(--success)">RECEBENDO</h2></div>
+
+    <div class="main">
+        <div class="grid-top">
+            <div class="card"><small>Faturamento</small><h2 id="faturamento">R$ 0,00</h2></div>
+            <div class="card"><small>Usuários Totais</small><h2 id="total-u">0</h2></div>
+            <div class="card"><small>Status</small><h2 style="color: var(--success)">ONLINE</h2></div>
         </div>
 
         <div class="card">
-            <h3>👥 Gestão de Clientes (App Android)</h3>
+            <h3>👥 Gestão de Clientes e Acesso</h3>
             <table>
                 <thead>
-                    <tr><th>ID/Contato</th><th>Status</th><th>Ações</th></tr>
+                    <tr><th>ID/WhatsApp</th><th>Status</th><th>Ações</th></tr>
                 </thead>
-                <tbody id="user-list"></tbody>
+                <tbody id="lista-usuarios"></tbody>
             </table>
         </div>
 
-        <div class="card" style="margin-top: 20px;">
-            <h3>🔍 Filtro de Histórico (API)</h3>
-            <div style="display: flex; gap: 10px;">
-                <input type="text" id="ticker" placeholder="Ativo (Ex: PETR4)" style="width: 30%">
-                <input type="date" id="d-inicio" style="width: 30%">
-                <button onclick="buscar()" style="width: 20%">Pesquisar</button>
+        <div class="card">
+            <h3>🔍 Filtrar Histórico da API</h3>
+            <div class="filter-group">
+                <input type="text" id="ticker" placeholder="Ativo (Ex: PETR4)">
+                <input type="date" id="dataInicio">
+                <input type="date" id="dataFim">
+                <button onclick="buscarDados()">Filtrar Dados</button>
             </div>
-            <div id="result-busca" style="margin-top: 15px;"></div>
+            <div id="resultadoBusca"></div>
+            <canvas id="graficoHistorico" style="max-height: 250px; margin-top: 20px;"></canvas>
         </div>
     </div>
-</div>
 
-<script>
-    const firebaseConfig = { databaseURL: "https://apptraderb3-default-rtdb.firebaseio.com/" };
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
-    const auth = firebase.auth();
+    <script>
+        const firebaseConfig = { databaseURL: "https://apptraderb3-default-rtdb.firebaseio.com/" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+        let chart;
 
-    function login() {
-        const email = document.getElementById('adm-email').value;
-        const pass = document.getElementById('adm-pass').value;
-        auth.signInWithEmailAndPassword(email, pass).catch(e => {
-            document.getElementById('msg-erro').innerText = "Credenciais inválidas!";
-        });
-    }
-
-    function logout() { auth.signOut(); window.location.reload(); }
-
-    auth.onAuthStateChanged(user => {
-        if (user) {
-            document.getElementById('auth-container').style.display = 'none';
-            document.getElementById('admin-panel').style.display = 'flex';
-            carregarUsuarios();
-        }
-    });
-
-    function carregarUsuarios() {
-        db.ref('Usuarios').on('value', snap => {
-            const list = document.getElementById('user-list');
-            list.innerHTML = "";
+        // FUNÇÃO PARA CARREGAR USUÁRIOS
+        db.ref('Usuarios').on('value', (snap) => {
+            const table = document.getElementById('lista-usuarios');
+            table.innerHTML = "";
             let count = 0;
             snap.forEach(u => {
                 count++;
-                const data = u.val();
-                const badgeClass = data.status === 'ativo' ? 'badge-ativo' : 'badge-bloqueado';
-                list.innerHTML += `
+                const user = u.val();
+                const badge = user.status === 'ativo' ? 'active' : 'blocked';
+                table.innerHTML += `
                     <tr>
-                        <td>${data.contato || u.key}</td>
-                        <td><span class="badge ${badgeClass}">${data.status}</span></td>
+                        <td>${user.contato || u.key}</td>
+                        <td><span class="status-badge ${badge}">${user.status.toUpperCase()}</span></td>
                         <td>
-                            <button class="btn-small" style="background:var(--success)" onclick="setS('${u.key}','ativo')">Liberar</button>
-                            <button class="btn-small" style="background:var(--danger)" onclick="setS('${u.key}','bloqueado')">Bloquear</button>
+                            <button class="btn-s" style="background:var(--success)" onclick="mudarStatus('${u.key}','ativo')">Liberar</button>
+                            <button class="btn-s" style="background:var(--danger)" onclick="mudarStatus('${u.key}','bloqueado')">Bloquear</button>
                         </td>
                     </tr>`;
             });
-            document.getElementById('total-val').innerText = count;
-            document.getElementById('fat-val').innerText = "R$ " + (count * 89.90).toFixed(2);
+            document.getElementById('total-u').innerText = count;
+            document.getElementById('faturamento').innerText = "R$ " + (count * 89).toFixed(2);
         });
-    }
 
-    function setS(id, s) { db.ref('Usuarios/' + id).update({ status: s }); }
+        function mudarStatus(id, s) { db.ref('Usuarios/' + id).update({ status: s }); }
 
-    function buscar() {
-        const t = document.getElementById('ticker').value.toUpperCase();
-        const d = document.getElementById('d-inicio').value.replace(/-/g, '');
-        if(!t || !d) return;
-        db.ref(`Ativos/${t}/${d}`).limitToLast(1).once('value', snap => {
-            const res = document.getElementById('result-busca');
-            res.innerHTML = snap.exists() ? `<p style="color:var(--success)">✅ Dados encontrados para ${t} em ${d}.</p>` : `<p style="color:var(--danger)">❌ Sem dados nesta data.</p>`;
-        });
-    }
-</script>
+        // FUNÇÃO DE BUSCA
+        function buscarDados() {
+            const t = document.getElementById('ticker').value.toUpperCase();
+            const inicio = document.getElementById('dataInicio').value.replace(/-/g, '');
+            const fim = document.getElementById('dataFim').value.replace(/-/g, '');
+            if(!t || !inicio) return;
+
+            db.ref(`Ativos/${t}`).orderByKey().startAt(inicio).endAt(fim).once('value', (snap) => {
+                const res = document.getElementById('resultadoBusca');
+                if(snap.exists()) {
+                    res.innerHTML = `<p style="color:var(--success)">Dados carregados com sucesso!</p>`;
+                    // Aqui você pode expandir para gerar o gráfico se desejar
+                } else {
+                    res.innerHTML = `<p style="color:var(--danger)">Nenhum dado neste período.</p>`;
+                }
+            });
+        }
+    </script>
 </body>
 </html>
