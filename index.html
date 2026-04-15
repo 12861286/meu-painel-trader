@@ -2,10 +2,16 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self';
+                   script-src 'self' https://www.gstatic.com;
+                   connect-src https://*.firebaseio.com https://*.googleapis.com https://*.firebaseapp.com;
+                   style-src 'self' 'unsafe-inline';">
     <title>Master Admin - AppTrader Pro</title>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+    <script src="firebaseConfig.js"></script>
     <style>
         :root { --bg: #05070a; --card: #0f172a; --accent: #38bdf8; --text: #f8fafc; --danger: #ef4444; }
         body { background: var(--bg); color: var(--text); font-family: sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
@@ -13,16 +19,17 @@
         input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 6px; border: 1px solid #334155; background: #1e293b; color: white; box-sizing: border-box; }
         button { width: 100%; padding: 12px; background: var(--accent); color: #000; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
         #painel { display: none; width: 90%; max-width: 800px; background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid var(--accent); text-align: center; }
+        .error-msg { color: var(--danger); font-size: 13px; margin-top: 15px; }
     </style>
 </head>
 <body>
 
 <div id="login-screen" class="box">
     <h2 style="color: var(--accent)">API Mestre</h2>
-    <input type="email" id="email" placeholder="E-mail">
-    <input type="password" id="pass" placeholder="Senha">
+    <input type="email" id="email" placeholder="E-mail" required>
+    <input type="password" id="pass" placeholder="Senha" minlength="6" required>
     <button onclick="logar()">Entrar no Sistema</button>
-    <p id="msg" style="color: var(--danger); font-size: 13px; margin-top: 15px;"></p>
+    <p id="msg" class="error-msg"></p>
 </div>
 
 <div id="painel">
@@ -31,54 +38,104 @@
         <div class="box" style="flex:1">Faturamento: <h3 id="fat">R$ 0,00</h3></div>
         <div class="box" style="flex:1">Usuários: <h3 id="usu">0</h3></div>
     </div>
-    <button onclick="firebase.auth().signOut(); location.reload();" style="background:red; color:white; margin-top: 20px; width: 100px;">Sair</button>
+    <button onclick="sair()" style="background:red; color:white; margin-top: 20px; width: 100px;">Sair</button>
 </div>
 
 <script>
-    // CHAVE EXTRAÍDA DA SUA IMAGEM image_844d2c.png
-    const firebaseConfig = {
-        apiKey: "AIzaSyB0zhy8iGNwqfW3CZY3aciAlq8mf0x7LaY",
-        authDomain: "apptraderb3.firebaseapp.com",
-        databaseURL: "https://apptraderb3-default-rtdb.firebaseio.com",
-        projectId: "apptraderb3",
-        storageBucket: "apptraderb3.firebasestorage.app",
-        messagingSenderId: "764772987070",
-        appId: "1:764772987070:web:0998ad295a034190d0eeef"
+    if (typeof firebaseConfig === 'undefined') {
+        document.getElementById('msg').innerText =
+            'firebaseConfig.js não encontrado. Copie firebaseConfig.example.js para firebaseConfig.js e preencha suas credenciais.';
+    } else {
+        firebase.initializeApp(firebaseConfig);
+    }
+
+    var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    var MIN_PASS_LENGTH = 6;
+
+    var AUTH_ERROR_MAP = {
+        'auth/invalid-email':        'E-mail inválido.',
+        'auth/user-disabled':        'Conta desativada.',
+        'auth/user-not-found':       'Credenciais inválidas.',
+        'auth/wrong-password':       'Credenciais inválidas.',
+        'auth/invalid-credential':   'Credenciais inválidas.',
+        'auth/too-many-requests':    'Muitas tentativas. Tente novamente mais tarde.'
     };
 
-    firebase.initializeApp(firebaseConfig);
+    function mostrarErro(texto) {
+        var msg = document.getElementById('msg');
+        msg.style.color = 'red';
+        msg.innerText = texto;
+    }
 
     function logar() {
-        const e = document.getElementById('email').value.trim();
-        const p = document.getElementById('pass').value;
-        const msg = document.getElementById('msg');
-        msg.style.color = "#38bdf8";
-        msg.innerText = "Conectando...";
+        var emailEl = document.getElementById('email');
+        var passEl  = document.getElementById('pass');
+        var msg     = document.getElementById('msg');
 
-        firebase.auth().signInWithEmailAndPassword(e, p).catch(err => {
-            msg.style.color = "red";
-            msg.innerText = "Erro: " + err.message;
+        var e = emailEl.value.trim();
+        var p = passEl.value;
+
+        if (!e || !p) {
+            mostrarErro('Preencha todos os campos.');
+            return;
+        }
+        if (!EMAIL_RE.test(e)) {
+            mostrarErro('Formato de e-mail inválido.');
+            return;
+        }
+        if (p.length < MIN_PASS_LENGTH) {
+            mostrarErro('A senha deve ter pelo menos ' + MIN_PASS_LENGTH + ' caracteres.');
+            return;
+        }
+
+        msg.style.color = '#38bdf8';
+        msg.innerText = 'Conectando...';
+
+        firebase.auth().signInWithEmailAndPassword(e, p).catch(function(err) {
+            var friendly = AUTH_ERROR_MAP[err.code] || 'Falha na autenticação. Tente novamente.';
+            mostrarErro(friendly);
         });
     }
 
-    firebase.auth().onAuthStateChanged(user => {
+    firebase.auth().onAuthStateChanged(function(user) {
         if (user) {
-            document.getElementById('login-screen').style.display = 'none';
-            document.getElementById('painel').style.display = 'block';
-            carregarDados();
+            verificarAdmin(user);
+        } else {
+            document.getElementById('login-screen').style.display = '';
+            document.getElementById('painel').style.display = 'none';
         }
     });
 
+    function verificarAdmin(user) {
+        firebase.database().ref('admins/' + user.uid).once('value').then(function(snap) {
+            if (snap.exists() && snap.val() === true) {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('painel').style.display = 'block';
+                carregarDados();
+            } else {
+                mostrarErro('Acesso negado: usuário sem permissão de administrador.');
+                firebase.auth().signOut();
+            }
+        }).catch(function() {
+            mostrarErro('Erro ao verificar permissões. Tente novamente.');
+            firebase.auth().signOut();
+        });
+    }
+
     function carregarDados() {
-        // Busca os usuários no seu Realtime Database
-        firebase.database().ref('Usuarios').on('value', snap => {
-            let total = 0;
-            if(snap.exists()) {
+        firebase.database().ref('Usuarios').on('value', function(snap) {
+            var total = 0;
+            if (snap.exists()) {
                 total = snap.numChildren();
             }
             document.getElementById('usu').innerText = total;
-            document.getElementById('fat').innerText = "R$ " + (total * 89.00).toFixed(2);
+            document.getElementById('fat').innerText = 'R$ ' + (total * 89.00).toFixed(2);
         });
+    }
+
+    function sair() {
+        firebase.database().ref('Usuarios').off();
+        firebase.auth().signOut();
     }
 </script>
 </body>
